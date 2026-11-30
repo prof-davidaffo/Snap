@@ -58,7 +58,7 @@ class GoogleDriveStorage {
             try {
                 client = google.accounts.oauth2.initTokenClient({
                     client_id: this.clientId,
-                    scope: 'https://www.googleapis.com/auth/drive.file',
+                    scope: 'https://www.googleapis.com/auth/drive',
                     include_granted_scopes: false,
                     callback: async response => {
                         if (response.error || !response.access_token) {
@@ -79,7 +79,7 @@ class GoogleDriveStorage {
                             this.token = response.access_token;
                             this.expiresAt = Date.now() + (lifetime - 30) * 1000;
                             if (!google.accounts.oauth2.hasGrantedAllScopes(
-                                response, 'https://www.googleapis.com/auth/drive.file'
+                                response, 'https://www.googleapis.com/auth/drive'
                             )) {
                                 throw new Error('Il permesso per Google Drive non è stato concesso.');
                             }
@@ -215,8 +215,9 @@ class GoogleDriveStorage {
         let pageToken = '';
         do {
             const params = new URLSearchParams({
-                q: "trashed = false and appProperties has { key='snapProject' and value='1' } " +
-                    `and ('${folder}' in parents or 'root' in parents)`,
+                q: "trashed = false and (" +
+                    `('${folder}' in parents and mimeType != 'application/vnd.google-apps.folder') ` +
+                    "or ('root' in parents and appProperties has { key='snapProject' and value='1' }))",
                 fields: 'nextPageToken,files(id,name,modifiedTime,description,parents)',
                 orderBy: 'modifiedTime desc', pageSize: '100'
             });
@@ -228,7 +229,9 @@ class GoogleDriveStorage {
             if (session !== this.session) {
                 throw new Error('L’account Google è cambiato. Riapri l’elenco.');
             }
-            files.push(...(page.files || []));
+            files.push(...(page.files || []).filter(file =>
+                !file.parents?.includes(folder) || /\.xml$/i.test(file.name || '')
+            ));
             pageToken = page.nextPageToken;
         } while (pageToken);
         // Older versions created projects in My Drive's root. Move only those

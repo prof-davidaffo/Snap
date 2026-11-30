@@ -41,13 +41,12 @@
         <li>nomi, identificativi, note, date di modifica e contenuto XML dei
             progetti autorizzati, per elencarli, aprirli, crearli e aggiornarli.</li>
     </ul>
-    <p>Il permesso richiesto è <code>drive.file</code>: riguarda i file creati
-        o esplicitamente autorizzati per l’app. Non concede l’accesso completo
-        a tutto il tuo Drive. Questa versione elenca i progetti creati dalla
-        propria integrazione. I salvataggi avvengono quando li richiedi,
-        senza sincronizzazione in background.</p>
-    <p>L’app cerca o crea una cartella chiamata Snap nella radice del Drive,
-        fra le cartelle che il permesso concesso le consente di vedere.
+    <p>Il permesso richiesto è <code>drive</code>, che consente all’app di
+        accedere ai file del tuo Google Drive. È necessario per trovare e
+        aggiornare anche i progetti XML caricati manualmente. L’editor elenca
+        i file XML nella cartella Snap e salva solo quando lo richiedi, senza
+        sincronizzazione in background.</p>
+    <p>L’app cerca o crea una cartella chiamata Snap nella radice del Drive.
         I nuovi progetti vengono salvati lì. I precedenti progetti dell’app
         ancora nella radice vengono spostati nella cartella all’apertura
         dell’elenco, mantenendo gli stessi file e identificativi.</p>

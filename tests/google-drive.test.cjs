@@ -82,7 +82,7 @@ test('connect opens popup synchronously and keeps credentials in memory', async 
     await f.login();
     assert.equal(f.drive.connected, true);
     assert.equal(f.drive.user.permissionId, 'account-a');
-    assert.equal(f.oauth.scope, 'https://www.googleapis.com/auth/drive.file');
+    assert.equal(f.oauth.scope, 'https://www.googleapis.com/auth/drive');
     assert.equal(f.requests.length, 1);
     assert.equal(f.requests[0].headers.Authorization, 'Bearer test-token');
     assert.equal(f.requests[0].credentials, 'omit');
@@ -143,7 +143,7 @@ test('401 clears the session, 403 preserves it and surfaces the Drive error', as
     assert.equal(f.drive.connected, true);
 });
 
-test('all project-list pages are fetched with the app-file filter', async () => {
+test('all project-list pages include XML files in the Snap folder', async () => {
     const f = fixture();
     f.authorized();
     f.drive.getProjectFolder = async () => 'snap-folder';
@@ -151,7 +151,7 @@ test('all project-list pages are fetched with the app-file filter', async () => 
     f.context.fetch = async url => {
         urls.push(new URL(url));
         return new Response(JSON.stringify(urls.length === 1 ? {
-            files: [{id: 'first', name: 'First.xml', parents: ['snap-folder']}], nextPageToken: 'page-two'
+            files: [{id: 'first', name: 'First.XML', parents: ['snap-folder']}, {id: 'other', name: 'notes.txt', parents: ['snap-folder']}], nextPageToken: 'page-two'
         } : {files: [{id: 'second', name: 'Second.xml', parents: ['snap-folder']}]}));
     };
     const files = await f.drive.listProjects();
@@ -336,7 +336,7 @@ test('legacy root projects move to Snap only after every list page is collected'
         pages += 1;
         return new Response(JSON.stringify(pages === 1 ? {
             files: [{id: 'legacy-file', parents: ['actual-root-id']}], nextPageToken: 'next'
-        } : {files: [{id: 'already-organized', parents: ['snap-folder']}]}));
+        } : {files: [{id: 'already-organized', name: 'Project.xml', parents: ['snap-folder']}]}));
     };
     const files = await f.drive.listProjects();
     assert.deepEqual(Array.from(files, file => file.id), ['legacy-file', 'already-organized']);

@@ -36,6 +36,7 @@ function fixture(ancestors = []) {
     vm.createContext(context);
     vm.runInContext(handlers, context);
     const hand = new context.HandMorph();
+    hand.children = [];
     hand.world = {cursor: null};
     hand.morphAtPointer = () => ({allParents: () => ancestors});
     hand.processMouseMove = () => {};
@@ -45,7 +46,7 @@ function fixture(ancestors = []) {
         touches: [{pageX: x, pageY: y}], preventDefault() {}
     });
     return {
-        hand, events, touch,
+        hand, events, touch, context,
         hold() { if (timer) { timer(); } },
         hasTimer() { return Boolean(timer); }
     };
@@ -120,4 +121,39 @@ test('small finger movements preserve the hold on a block', () => {
     f.hand.processTouchMove(f.touch(11, 10));
     f.hold();
     assert.deepEqual(f.events, [['down', 0], ['down', 2], ['up', 2]]);
+});
+
+test('a second finger cancels the hold and release waits for both fingers', () => {
+    const f = fixture([{}]);
+    f.hand.processTouchStart(f.touch());
+    f.hand.processTouchStart({
+        touches: [{pageX: 10, pageY: 10}, {pageX: 30, pageY: 30}],
+        preventDefault() {}
+    });
+    f.hold();
+    f.hand.processTouchEnd({touches: [{pageX: 10, pageY: 10}]});
+    assert.deepEqual(f.events, [['down', 0]]);
+    f.hand.processTouchEnd({touches: []});
+    assert.deepEqual(f.events, [['down', 0], ['up', 0]]);
+    assert.equal(f.hand.clickTarget, null);
+});
+
+test('a pinch in the scripts pane applies zoom once after both fingers lift', () => {
+    const f = fixture([{}]);
+    const factors = [];
+    f.context.ScriptsMorph = function () {};
+    const scripts = new f.context.ScriptsMorph();
+    scripts.zoomScriptsBy = factor => factors.push(factor);
+    f.hand.processTouchStart(f.touch());
+    f.hand.clickTarget = scripts;
+    const gesture = distance => ({
+        touches: [{pageX: 0, pageY: 0}, {pageX: distance, pageY: 0}],
+        preventDefault() {}
+    });
+    f.hand.processTouchStart(gesture(100));
+    f.hand.processTouchMove(gesture(150));
+    f.hand.processTouchEnd({touches: [{pageX: 0, pageY: 0}]});
+    assert.deepEqual(factors, []);
+    f.hand.processTouchEnd({touches: []});
+    assert.deepEqual(factors, [1.5]);
 });

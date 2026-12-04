@@ -9725,7 +9725,75 @@ ScriptsMorph.prototype.addToolbar = function () {
     toolBar.keyboardButton.fixLayout();
     toolBar.add(toolBar.keyboardButton);
 
+    [
+        ['magnifierMinus', 1 / 1.2, 'zoom out blocks'],
+        ['magnifierPlus', 1.2, 'zoom in blocks']
+    ].forEach(([symbol, factor, hint]) => {
+        var button = new PushButtonMorph(
+            this,
+            () => this.zoomScriptsBy(factor),
+            new SymbolMorph(symbol, 16)
+        );
+        button.alpha = 0.8;
+        button.padding = 6;
+        button.edge = 0;
+        button.hint = localize(hint);
+        button.labelShadowColor = shade;
+        button.fixLayout();
+        toolBar.add(button);
+    });
+
+    toolBar.centerButton = new PushButtonMorph(
+        this,
+        'centerScripts',
+        new SymbolMorph('crosshairs', 16)
+    );
+    toolBar.centerButton.alpha = 0.8;
+    toolBar.centerButton.padding = 6;
+    toolBar.centerButton.edge = 0;
+    toolBar.centerButton.hint = localize('center scripts');
+    toolBar.centerButton.labelShadowColor = shade;
+    toolBar.centerButton.fixLayout();
+    toolBar.add(toolBar.centerButton);
+
     return toolBar;
+};
+
+ScriptsMorph.prototype.zoomScriptsBy = function (factor) {
+    var ide = this.parentThatIsA(IDE_Morph),
+        scale = SyntaxElementMorph.prototype.scale,
+        next = Math.max(1, Math.min(12, Math.round(scale * factor * 10) / 10));
+    if (!ide || ide.scriptsZoomPending || next === scale) {return; }
+    // The existing block scaling operation reloads the project. Never
+    // interrupt a running program in response to a zoom gesture.
+    if (ide.stage.threads.processes.length ||
+            ide.stage.children.some(morph => morph.isTemporary === true)) {
+        ide.showMessage(localize('stop scripts before zooming blocks'), 2);
+        return;
+    }
+    ide.scriptsZoomPending = true;
+    try {
+        ide.setBlocksScale(next, false, () => { ide.scriptsZoomPending = false; });
+    } catch (error) {
+        ide.scriptsZoomPending = false;
+        throw error;
+    }
+};
+
+ScriptsMorph.prototype.centerScripts = function () {
+    var frame = this.parentThatIsA(ScrollFrameMorph),
+        scripts = this.children.filter(morph =>
+            morph instanceof BlockMorph || morph instanceof CommentMorph
+        ),
+        bounds,
+        offset;
+    if (!frame || !scripts.length) {return; }
+    bounds = scripts.reduce((result, morph) =>
+        result ? result.merge(morph.fullBounds()) : morph.fullBounds(), null);
+    offset = frame.bounds.center().subtract(bounds.center());
+    frame.scrollX(offset.x);
+    frame.scrollY(offset.y);
+    frame.adjustScrollBars();
 };
 
 ScriptsMorph.prototype.updateToolbar = function () {

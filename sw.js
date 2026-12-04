@@ -9,7 +9,7 @@ if (self.location.hostname === 'localhost' ||
 }
 var snapVersion = '12.3.6',
     cachePrefix = `snap-pwa:${self.registration.scope}:`,
-    cacheName = `${cachePrefix}${snapVersion}-google-drive-folder-2`,
+    cacheName = `${cachePrefix}${snapVersion}-mobile-layout-1`,
     filesToCache = [
         'index.html',
         'snap.html',

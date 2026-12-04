@@ -2539,15 +2539,16 @@ IDE_Morph.prototype.createCorralBar = function () {
         return menu;
     };
 
-    this.corralBar.fixLayout = function () {
+    this.corralBar.fixLayout = function (width) {
         function updateDisplayOf(button) {
-            if (button && button.right() > trashbutton.left() - padding) {
+            if (!button) {return; }
+            if (button.right() > trashbutton.left() - padding) {
                 button.hide();
             } else {
                 button.show();
             }
         }
-        this.setWidth(myself.stage.width());
+        this.setWidth(isNil(width) ? myself.stage.width() : width);
         trashbutton.setRight(this.right() - padding);
         updateDisplayOf(cambutton);
         updateDisplayOf(paintbutton);
@@ -2727,6 +2728,117 @@ IDE_Morph.prototype.createZoomBar = function () {
 
 // IDE_Morph layout
 
+IDE_Morph.prototype.useMobileLayout = function () {
+    var coarse = window.matchMedia &&
+        window.matchMedia('(pointer: coarse)').matches;
+    return !this.isAppMode && !this.isEmbedMode && !this.performerMode &&
+        !this.config.hideControls && !this.config.hideCategories &&
+        !this.config.noSprites &&
+        !this.config.noSpriteEdits && !this.config.noPalette &&
+        (window.innerWidth <= 700 ||
+            (coarse && window.innerWidth <= 950 && window.innerHeight <= 600));
+};
+
+IDE_Morph.prototype.fixMobileLayout = function () {
+    var padding = this.padding,
+        bar = this.controlBar,
+        buttons = [bar.projectButton, bar.cloudButton, bar.settingsButton,
+            bar.appModeButton, bar.startButton, bar.pauseButton, bar.stopButton],
+        top, stageWidth, corralWidth, editorTop, panelWidth, x;
+
+    this.mobileLayoutActive = true;
+    if (!this.mobilePaletteButton) {
+        this.mobilePaletteOpen = false;
+        this.mobilePaletteButton = new PushButtonMorph(
+            this,
+            () => {
+                this.mobilePaletteOpen = !this.mobilePaletteOpen;
+                this.fixLayout();
+            },
+            localize('Blocks')
+        );
+        this.mobilePaletteButton.padding = 8;
+        this.mobilePaletteButton.fixLayout();
+        this.add(this.mobilePaletteButton);
+    }
+
+    this.logo.setPosition(this.position());
+    this.logo.setWidth(40);
+    bar.setPosition(this.logo.topRight());
+    bar.setWidth(this.right() - bar.left());
+    x = bar.left();
+    buttons.forEach(button => {
+        button.setLeft(x);
+        button.setCenter(new Point(button.center().x, bar.center().y));
+        x += button.width();
+    });
+    bar.stageSizeButton.hide();
+    bar.steppingButton.hide();
+    bar.steppingSlider.hide();
+    if (bar.label) {bar.label.hide(); }
+
+    top = bar.bottom() + padding;
+    stageWidth = Math.min(this.width() * 0.52,
+        this.height() * 0.28 * this.stage.dimensions.x /
+            this.stage.dimensions.y);
+    this.stage.setScale(stageWidth / this.stage.dimensions.x);
+    this.stage.setTop(top);
+    this.stage.setRight(this.right() - padding);
+    this.stageHandle.hide();
+    this.paletteHandle.hide();
+
+    corralWidth = this.stage.left() - this.left() - padding * 2;
+    this.corralBar.setPosition(new Point(this.left() + padding, top));
+    this.corralBar.setWidth(corralWidth);
+    this.corralBar.fixLayout(corralWidth);
+    this.corral.setPosition(this.corralBar.bottomLeft());
+    this.corral.setWidth(corralWidth);
+    this.corral.setHeight(Math.max(0, this.stage.bottom() - this.corral.top()));
+    this.corral.fixLayout();
+
+    this.spriteBar.setPosition(new Point(this.left() + padding,
+        this.stage.bottom() + padding));
+    this.spriteBar.setWidth(this.width() - padding * 2);
+    this.spriteBar.setHeight(Math.round(this.logo.height() * 2.6));
+    this.spriteBar.fixLayout();
+    editorTop = this.spriteBar.bottom() + padding;
+    this.spriteEditor.setPosition(new Point(this.left() + padding, editorTop));
+    this.spriteEditor.setWidth(this.width() - padding * 2);
+    this.spriteEditor.setHeight(Math.max(0, this.bottom() - editorTop - padding));
+    if (this.currentTab === 'scripts') {
+        this.spriteEditor.growth = new Point(
+            this.spriteEditor.width() / 2,
+            this.spriteEditor.height() / 2
+        );
+        this.spriteEditor.contents.adjustBounds();
+    }
+
+    panelWidth = Math.min(this.paletteWidth, Math.max(200, this.width() * 0.7));
+    this.categories.setPosition(this.spriteEditor.position());
+    this.categories.setWidth(panelWidth);
+    if (this.categories.scroller) {
+        this.categories.scroller.setWidth(panelWidth);
+    }
+    this.palette.setLeft(this.categories.left());
+    this.palette.setTop(this.categories.bottom());
+    this.palette.setWidth(panelWidth);
+    this.palette.setHeight(Math.max(0, this.spriteEditor.bottom() -
+        this.palette.top() - this.mobilePaletteButton.height() - padding));
+    if (this.mobilePaletteOpen) {
+        this.categories.show();
+        this.palette.show();
+        this.add(this.categories);
+        this.add(this.palette);
+    } else {
+        this.categories.hide();
+        this.palette.hide();
+    }
+    this.mobilePaletteButton.setLeft(this.spriteEditor.left() + padding);
+    this.mobilePaletteButton.setBottom(this.spriteEditor.bottom() - padding);
+    this.mobilePaletteButton.show();
+    this.add(this.mobilePaletteButton);
+};
+
 IDE_Morph.prototype.fixLayout = function (situation) {
     // situation is a string, i.e.
     // 'selectSprite' or 'refreshPalette' or 'tabEditor'
@@ -2736,6 +2848,29 @@ IDE_Morph.prototype.fixLayout = function (situation) {
         flag,
         mz,
         maxPaletteWidth;
+
+    if (this.useMobileLayout()) {
+        this.fixMobileLayout();
+        return;
+    }
+    if (this.mobileLayoutActive) {
+        this.mobileLayoutActive = false;
+        this.logo.setWidth(200);
+        this.mobilePaletteButton.hide();
+        if (!this.isAppMode) {
+            if (this.currentTab === 'scripts') {
+                this.spriteEditor.growth = 50;
+            }
+            this.categories.show();
+            this.palette.show();
+            this.paletteHandle.show();
+            this.stageHandle.show();
+            this.controlBar.stageSizeButton.show();
+            this.controlBar.appModeButton.show();
+            this.controlBar.steppingButton.show();
+            this.applyPaneHidingConfigurations();
+        }
+    }
 
     // logo
     this.logo.setLeft(this.left() + border);
@@ -2901,6 +3036,7 @@ IDE_Morph.prototype.fixLayout = function (situation) {
         this.corralBar.setLeft(this.stage.left());
         this.corralBar.setTop(this.stage.bottom() + padding);
         this.corralBar.setWidth(this.stage.width());
+        this.corralBar.fixLayout();
 
         // corral
         if (!contains(['selectSprite', 'tabEditor'], situation)) {
@@ -2975,7 +3111,9 @@ IDE_Morph.prototype.setExtent = function (point) {
         delta;
 
     // determine the minimum dimensions making sense for the current mode
-    if (this.isAppMode) {
+    if (this.useMobileLayout()) {
+        minExt = new Point(100, 100);
+    } else if (this.isAppMode) {
         minExt = new Point(100, 100);
         if (!this.isEmbedMode) {
             minExt = minExt.add(this.controlBar.height() + 10);
@@ -2990,7 +3128,7 @@ IDE_Morph.prototype.setExtent = function (point) {
     } else {
         ext = point.max(minExt);
     }
-    if (!this.isAppMode) {
+    if (!this.isAppMode && !this.useMobileLayout()) {
         // in edit mode adjust stage ratio if necessary
         // (in presentation mode this is already handled separately)
         if (!cnf.noSprites) {
@@ -8881,13 +9019,13 @@ IDE_Morph.prototype.userSetBlocksScale = function () {
     );
 };
 
-IDE_Morph.prototype.setBlocksScale = function (num, noSave) {
-    var projectData, onComplete, name, tutorial;
+IDE_Morph.prototype.setBlocksScale = function (num, noSave, onZoomDone) {
+    var projectData, onComplete, name, tutorial, restoreTemplate;
     if (this.scene.createdFromTemplate) {
         name = this.scene.name;
         tutorial = !isNil(this.tutorial);
         this.scene.createdFromTemplate = false;
-        onComplete = () => {
+        restoreTemplate = () => {
             this.scene.createdFromTemplate = true;
             if (name?.length) {
                 this.setProjectName(name, true);
@@ -8899,6 +9037,10 @@ IDE_Morph.prototype.setBlocksScale = function (num, noSave) {
             }
         };
     }
+    onComplete = () => {
+        if (restoreTemplate) {restoreTemplate(); }
+        if (onZoomDone) {onZoomDone(); }
+    };
     this.scene.captureGlobalSettings();
     if (Process.prototype.isCatchingErrors) {
         try {
@@ -8907,6 +9049,8 @@ IDE_Morph.prototype.setBlocksScale = function (num, noSave) {
             );
         } catch (err) {
             this.showMessage('Serialization failed: ' + err);
+            onComplete();
+            return;
         }
     } else {
         projectData = this.serializer.serialize(

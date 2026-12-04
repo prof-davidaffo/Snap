@@ -4588,14 +4588,14 @@ SpriteMorph.prototype.freshPalette = function (category) {
     searchButton = new PushButtonMorph(
         this,
         "searchBlocks",
-        new SymbolMorph("magnifierOutline", 16)
+        new SymbolMorph("magnifierOutline", 20)
     );
-    searchButton.alpha = 0.2;
+    searchButton.alpha = 0.8;
     searchButton.padding = 1;
     searchButton.hint = localize('find blocks') + '...';
     searchButton.labelShadowColor = shade;
     searchButton.edge = 0;
-    searchButton.padding = 3;
+    searchButton.padding = 6;
     searchButton.fixLayout();
     palette.toolBar.add(searchButton);
 
@@ -4926,7 +4926,7 @@ SpriteMorph.prototype.blocksMatching = function (
     // if no types are specified all blocks are searched
     var blocks = [],
         blocksDict,
-        search = searchString.toLowerCase(),
+        search = normalizeSearch(searchString),
         stage = this.parentThatIsA(StageMorph),
         reporterized;
 
@@ -4975,8 +4975,13 @@ SpriteMorph.prototype.blocksMatching = function (
         return ans;
     }
 
+    function normalizeSearch(text) {
+        return text.toLowerCase().normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+    }
+
     function relevance(aBlockLabel, aSearchString) {
-        var lbl = ' ' + aBlockLabel.toLowerCase(),
+        var lbl = ' ' + normalizeSearch(aBlockLabel),
             idx = lbl.indexOf(aSearchString),
             atWord;
         if (idx === -1) {return -1; }
@@ -5101,7 +5106,9 @@ SpriteMorph.prototype.searchBlocks = function (
     searchPane.color = this.paletteColor;
     searchPane.contents.color = this.paletteColor;
     searchPane.addContents(searchBar);
-    searchBar.setWidth(ide.logo.width() - 30);
+    searchBar.setWidth(Math.max(80, (ide.mobileLayoutActive ?
+        Math.min(ide.paletteWidth, Math.max(200, ide.width() * 0.7)) :
+        ide.paletteWidth) - 30));
     searchBar.contrast = 90;
     searchBar.setPosition(
         searchPane.contents.topLeft().add(new Point(10, 10))

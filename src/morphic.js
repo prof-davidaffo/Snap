@@ -11529,7 +11529,28 @@ HandMorph.prototype.processMouseDown = function (event) {
 HandMorph.prototype.processTouchStart = function (event) {
     MorphicPreferences.isTouchDevice = true;
     clearInterval(this.touchHoldTimeout);
+    if (event.touches.length > 1) {
+        // A second finger must not leave the long-press timer running or
+        // turn its release into a click on the item under the first finger.
+        this.touchMultiFinger = true;
+        this.touchZoomTarget = null;
+        if (event.touches.length === 2 && this.children.length === 0 &&
+                typeof ScriptsMorph !== 'undefined' && this.clickTarget) {
+            this.touchZoomTarget = this.clickTarget instanceof ScriptsMorph ?
+                this.clickTarget : this.clickTarget.parentThatIsA(ScriptsMorph);
+            if (this.touchZoomTarget) {
+                this.touchZoomStart = Math.hypot(
+                    event.touches[0].pageX - event.touches[1].pageX,
+                    event.touches[0].pageY - event.touches[1].pageY
+                );
+                this.touchZoomFactor = 1;
+            }
+        }
+        event.preventDefault();
+        return;
+    }
     if (event.touches.length === 1) {
+        this.touchMultiFinger = false;
         this.touchStartPosition = new Point(
             event.touches[0].pageX,
             event.touches[0].pageY
@@ -11559,6 +11580,17 @@ HandMorph.prototype.processTouchStart = function (event) {
 };
 
 HandMorph.prototype.processTouchMove = function (event) {
+    if (this.touchMultiFinger) {
+        if (this.touchZoomTarget && this.touchZoomStart &&
+                event.touches.length === 2) {
+            this.touchZoomFactor = Math.hypot(
+                event.touches[0].pageX - event.touches[1].pageX,
+                event.touches[0].pageY - event.touches[1].pageY
+            ) / this.touchZoomStart;
+        }
+        return;
+    }
+    if (event.touches.length !== 1) {return; }
     var pos = new Point(
             event.touches[0].pageX,
             event.touches[0].pageY
@@ -11576,10 +11608,21 @@ HandMorph.prototype.processTouchMove = function (event) {
 };
 
 HandMorph.prototype.processTouchEnd = function (event) {
+    var zoomTarget, zoomFactor;
     MorphicPreferences.isTouchDevice = true;
     clearInterval(this.touchHoldTimeout);
-    nop(event);
+    if (event.touches && event.touches.length) {return; }
+    if (this.touchMultiFinger) {
+        zoomTarget = this.touchZoomTarget;
+        zoomFactor = this.touchZoomFactor;
+        this.touchZoomTarget = null;
+        this.clickTarget = null;
+        this.touchMultiFinger = false;
+    }
     this.processMouseUp({button: 0});
+    if (zoomTarget && Math.abs(zoomFactor - 1) >= 0.1) {
+        zoomTarget.zoomScriptsBy(zoomFactor);
+    }
 };
 
 HandMorph.prototype.processMouseUp = function () {
@@ -11701,6 +11744,18 @@ HandMorph.prototype.processMouseMove = function (event) {
                 }
                 this.grab(morph);
                 this.grabOrigin = this.morphToGrab.situation();
+                // Give a dragged palette block the whole workspace on phones.
+                if (MorphicPreferences.isTouchDevice &&
+                        typeof IDE_Morph !== 'undefined') {
+                    let ide = this.morphToGrab.parentThatIsA(IDE_Morph);
+                    if (ide && ide.mobileLayoutActive &&
+                            ide.mobilePaletteOpen &&
+                            this.morphToGrab.parentThatIsA(ScrollFrameMorph) ===
+                                ide.palette) {
+                        ide.mobilePaletteOpen = false;
+                        ide.fixLayout();
+                    }
+                }
             }
             this.setPosition(pos);
         }
